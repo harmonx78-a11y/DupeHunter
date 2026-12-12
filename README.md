@@ -3,8 +3,10 @@
 Find duplicate files and visually similar photos, then clean them up safely.
 Everything you remove goes to the Trash, so nothing is lost for good.
 
-![Home screen](screenshot-home.png)
-![Results](screenshot-results.png)
+<p align="center">
+  <img width="49%" alt="Home screen" src="https://github.com/user-attachments/assets/511ca7b0-34d3-4fd1-ac59-3b4383b391f2" />
+  <img width="49%" alt="Results" src="https://github.com/user-attachments/assets/b0856bdb-c945-4b8f-86f3-abddfe98db50" />
+</p>
 
 ## Features
 
@@ -56,7 +58,3 @@ run.py        entry point
 ## Privacy
 
 DupeHunter works fully offline. It only reads the folders you add and sends nothing anywhere.
-
-## License
-
-Add your license here (for example MIT).
