@@ -260,6 +260,30 @@ def _hashed(items, kind, fn, cache: HashCache, stage, progress: Progress, cancel
     return out
 
 
+def _distinct_files(items: list[Item]) -> list[Item]:
+    seen: set = set()
+    out = []
+    for it in items:
+        try:
+            st = os.stat(it.path)
+        except OSError:
+            continue
+        key = (st.st_dev, st.st_ino) if st.st_ino else it.path
+        if key not in seen:
+            seen.add(key)
+            out.append(it)
+    return out
+
+
+def _without_hardlinks(groups: list[Group], prefer_first: bool) -> list[Group]:
+    result = []
+    for g in groups:
+        items = _distinct_files(g.items)
+        if len(items) > 1:
+            result.append(Group(items, prefer_first))
+    return result
+
+
 def find_exact(items, cache, cancel, progress, prefer_first: bool = False) -> list[Group]:
     by_size = defaultdict(list)
     for it in items:
@@ -287,6 +311,7 @@ def find_exact(items, cache, cancel, progress, prefer_first: bool = False) -> li
             if it.path in fh:
                 buckets[(it.size, fh[it.path])].append(it)
         groups += [Group(g, prefer_first) for g in buckets.values() if len(g) > 1]
+    groups = _without_hardlinks(groups, prefer_first)
     groups.sort(key=lambda g: -g.wasted)
     return groups
 
@@ -370,6 +395,7 @@ def find_similar(items, sens, cache, cancel, progress, prefer_first: bool = Fals
                     stack.append(m)
         for cluster in anchor_clusters(comp, adj, order):
             groups.append(Group([ents[i][0] for i in cluster], prefer_first))
+    groups = _without_hardlinks(groups, prefer_first)
     groups.sort(key=lambda g: -g.wasted)
     return groups
 
