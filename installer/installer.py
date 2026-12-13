@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, Q
                                QVBoxLayout, QWidget)
 
 from dupehunter import __version__
-from dupehunter.widgets import ACCENT, ACCENT2, AF, MUTED, QSS, TEXT, AButton, FadeStack, Tween, mixc
+from dupehunter.widgets import ACCENT, ACCENT2, AF, MUTED, QSS, TEXT, AButton, FadeStack, Switch, Tween, mixc
 
 if sys.platform == "win32":
     import winreg
@@ -275,39 +275,6 @@ class UninstallTask(QThread):
             self.failed.emit(str(e))
 
 
-class Switch(QWidget):
-    toggled = Signal(bool)
-
-    def __init__(self, checked=True):
-        super().__init__()
-        self.on, self.k = checked, 1.0 if checked else 0.0
-        self._t = Tween(self, self.k, self._s, 220)
-        self.setFixedSize(48, 28)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-
-    def _s(self, v):
-        self.k = v
-        self.update()
-
-    def mouseReleaseEvent(self, e):
-        if self.rect().contains(e.position().toPoint()):
-            self.on = not self.on
-            self._t.to(1.0 if self.on else 0.0)
-            self.toggled.emit(self.on)
-
-    def paintEvent(self, _):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
-        p.setBrush(mixc(QColor(255, 255, 255, 36), QColor(228, 228, 231, 255), self.k))
-        p.setPen(Qt.PenStyle.NoPen)
-        p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
-        d = r.height() - 6
-        x = r.left() + 3 + (r.width() - d - 6) * self.k
-        p.setBrush(mixc(QColor(228, 228, 231), QColor(12, 12, 14), self.k))
-        p.drawEllipse(QRectF(x, r.top() + 3, d, d))
-
-
 class Bar(QWidget):
     def __init__(self):
         super().__init__()
@@ -416,9 +383,6 @@ class Steps(QWidget):
 
 
 EXTRA_QSS = f"""
-QLineEdit {{ background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); border-radius:12px;
-    padding:11px 14px; selection-background-color:#52525b; }}
-QLineEdit:focus {{ border:1px solid rgba(255,255,255,0.38); }}
 #row {{ background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); border-radius:14px; }}
 #name {{ font-size:24px; font-weight:700; }}
 #err {{ color:#d4d4d8; font-size:13px; }}

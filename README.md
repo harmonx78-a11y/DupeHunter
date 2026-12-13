@@ -10,22 +10,40 @@ Everything you remove goes to the Trash, so nothing is lost for good.
 
 ## Features
 
-- **Exact copies**: finds files with identical content, any file type.
-  Files are compared by size, then a quick partial hash, then a full BLAKE2 hash, so scans stay fast.
-- **Similar photos**: finds the same picture resized, recompressed or cropped (perceptual dHash).
+- **Exact copies** in three stages: file size, then a BLAKE2 hash of the first and last 64 KB, then a full hash
+  only for files that still match. Most files are ruled out without being read in full.
+- **Similar photos**: the same picture resized, recompressed, brightened or lightly cropped.
+  Uses two perceptual hashes (DCT pHash and gradient dHash) that must both agree, applies EXIF rotation,
+  and groups around the best copy so chains of loosely related photos don't merge into one group.
   Three sensitivity levels: Strict, Balanced, Loose.
+- **Filters**: minimum file size, skip folders, skip by name pattern (for example `*.tmp`).
+- **Keep files from the first folder**: add your originals first and the app always keeps those.
 - **Safe deletion**: files are moved to the Trash (restorable). Each group always keeps at least one file.
   Deletions are logged to `~/.dupehunter/deleted.log`.
-- **Smart auto-select**: keeps the best version (highest resolution, then largest size, then oldest) and marks the rest.
-- **Fast rescans**: hashes are cached in a local SQLite database, so repeat scans are quick.
-- Drag and drop folders, thumbnail previews, double-click to open a file.
-- Interface in **English** and **Russian** (switch in the top-right corner).
+- **Smart auto-select**: keeps the best version (highest resolution, then largest size, then oldest).
+- **Export CSV** report of every group with keep/delete decision.
+- Right-click a file: open, show in folder, copy path. Double-click opens it.
+- Hashes are cached in a local SQLite database, so repeat scans are fast.
+- Symlinks are skipped and hardlinks to the same file are counted once.
+- Drag and drop folders. Interface in English and Russian.
+- Windows, Linux and macOS.
 
 ## Download
 
-Get the latest `DupeHunter-Setup.exe` from the [Releases](../../releases) page and run it.
-No admin rights needed: it installs for the current user, creates shortcuts and registers an uninstaller
-in Windows "Installed apps".
+Get the latest build from the [Releases](../../releases) page:
+
+| System | File |
+| --- | --- |
+| Windows (installer, no admin rights needed) | `DupeHunter-Setup.exe` |
+| Windows (single portable file) | `DupeHunter-portable.exe` |
+| Linux | `DupeHunter-linux-x64.tar.gz` (unpack and run `DupeHunter/DupeHunter`) |
+| macOS | `DupeHunter-macos.zip` |
+
+On Linux, if the window does not open, install the Qt helper libraries:
+`sudo apt install libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxkbcommon-x11-0`.
+
+`SHA256SUMS.txt` is attached to every release. The builds are not code-signed, so Windows SmartScreen
+and macOS Gatekeeper may warn on first launch (Windows: "More info", then "Run anyway"; macOS: right-click the app, then Open).
 
 ## Run from source
 
@@ -36,25 +54,42 @@ pip install -r requirements.txt
 python run.py
 ```
 
-## Build the installer
+## Tests
 
 ```bash
-pip install pyinstaller
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+The tests cover the scan engine (including files that differ only in the middle, hardlinks, filters, cache),
+the similar-photo matching (resize, recompression, brightness, EXIF rotation, false positives), the CSV report,
+translations and a headless UI smoke test. They run on Windows, Linux and macOS in CI.
+
+## Build
+
+```bash
 python build.py
 ```
 
-The result is a single file: `dist/DupeHunter-Setup.exe`.
+On Windows this produces `dist/DupeHunter-Setup.exe` and `dist/DupeHunter-portable.exe`,
+on Linux a `.tar.gz`, on macOS a `.zip` with the app bundle.
+Pushing a tag such as `v1.1.0` builds all platforms on GitHub Actions and publishes a release with checksums.
 
 ## Project structure
 
 ```
-dupehunter/   application code (UI, scanning engine, translations)
-installer/    custom graphical installer / uninstaller
+dupehunter/   application code (UI, scan engine, report, translations)
+installer/    custom graphical installer and uninstaller (Windows)
 assets/       icons
-build.py      builds the app and the installer with PyInstaller
+tests/        automated tests
+build.py      builds the app and installers with PyInstaller
 run.py        entry point
 ```
 
 ## Privacy
 
 DupeHunter works fully offline. It only reads the folders you add and sends nothing anywhere.
+
+## License
+
+MIT

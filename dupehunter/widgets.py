@@ -29,6 +29,12 @@ QScrollBar::handle:vertical {{ background:rgba(255,255,255,0.18); border-radius:
 QScrollBar::handle:vertical:hover {{ background:rgba(255,255,255,0.32); }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height:0; }}
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background:transparent; }}
+QLineEdit {{ background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); border-radius:12px;
+    padding:9px 14px; selection-background-color:#52525b; }}
+QLineEdit:focus {{ border:1px solid rgba(255,255,255,0.38); }}
+QMenu {{ background:#18181b; border:1px solid #2e2e33; border-radius:10px; padding:6px; }}
+QMenu::item {{ padding:8px 22px; border-radius:6px; }}
+QMenu::item:selected {{ background:rgba(255,255,255,0.1); }}
 QToolTip {{ background:#18181b; color:{TEXT}; border:1px solid #2e2e33; padding:6px; border-radius:6px; }}
 QMessageBox QLabel {{ font-size:14px; }}
 QMessageBox QPushButton {{ background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14);
@@ -42,6 +48,7 @@ def mixc(a: QColor, b: QColor, t: float) -> QColor:
 
 
 class Tween(QVariantAnimation):
+
     def __init__(self, parent, value, setter, ms=250, curve=QEasingCurve.Type.OutCubic):
         super().__init__(parent)
         self.v = float(value)
@@ -93,6 +100,7 @@ class FadeStack(QStackedWidget):
 
 
 class AButton(QPushButton):
+
     def __init__(self, text="", kind="primary", parent=None):
         super().__init__(text, parent)
         self.kind, self.hv, self.pr = kind, 0.0, 0.0
@@ -164,7 +172,45 @@ class AButton(QPushButton):
         p.drawText(r, AF.AlignCenter, self.text())
 
 
+class Switch(QWidget):
+    toggled = Signal(bool)
+
+    def __init__(self, checked=True):
+        super().__init__()
+        self.on, self.k = checked, 1.0 if checked else 0.0
+        self._t = Tween(self, self.k, self._s, 220)
+        self.setFixedSize(48, 28)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def _s(self, v):
+        self.k = v
+        self.update()
+
+    def set_on(self, on: bool):
+        self.on = on
+        self._t.jump(1.0 if on else 0.0)
+
+    def mouseReleaseEvent(self, e):
+        if self.rect().contains(e.position().toPoint()):
+            self.on = not self.on
+            self._t.to(1.0 if self.on else 0.0)
+            self.toggled.emit(self.on)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        p.setBrush(mixc(QColor(255, 255, 255, 36), QColor(228, 228, 231, 255), self.k))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
+        d = r.height() - 6
+        x = r.left() + 3 + (r.width() - d - 6) * self.k
+        p.setBrush(mixc(QColor(228, 228, 231), QColor(12, 12, 14), self.k))
+        p.drawEllipse(QRectF(x, r.top() + 3, d, d))
+
+
 class Segmented(QWidget):
+
     changed = Signal(int)
 
     def __init__(self, labels, parent=None):
@@ -311,6 +357,7 @@ class ProgressRing(QWidget):
 
 
 class CountLabel(QLabel):
+
     def __init__(self, fmt=str, parent=None):
         super().__init__(parent)
         self.fmt = fmt
@@ -328,6 +375,7 @@ class CountLabel(QLabel):
 
 
 class Aurora(QWidget):
+
     BLOBS = (("#ffffff", 0.0, 0.23, 0.31, 0.62), ("#9ca3af", 2.1, 0.29, 0.21, 0.50), ("#52525b", 4.0, 0.17, 0.25, 0.42))
 
     def __init__(self, parent=None):

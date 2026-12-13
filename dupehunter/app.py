@@ -8,17 +8,18 @@ from functools import partial
 from pathlib import Path
 
 from PySide6.QtCore import (QLocale, QObject, QRectF, QRunnable, QSettings, QSize, Qt, QThread, QThreadPool, QTimer,
-                            QUrl, Signal)
-from PySide6.QtGui import (QColor, QDesktopServices, QIcon, QFont, QFontMetrics, QImage, QImageReader, QPainter,
+                            Signal)
+from PySide6.QtGui import (QColor, QIcon, QFont, QFontMetrics, QImage, QImageReader, QPainter,
                            QPainterPath, QPen, QPixmap)
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout,
-                               QLabel, QMainWindow, QMessageBox, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
+                               QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QScrollArea, QStackedWidget,
+                               QVBoxLayout, QWidget)
 from send2trash import send2trash
 
-from . import core, i18n
+from . import core, i18n, osutil, report
 from .i18n import count, human_size, plural, tr
 from .widgets import (ACCENT, AF, DANGER, MUTED, OK, QSS, WARN, AButton, Aurora, CountLabel, FadeStack,
-                      ProgressRing, Segmented, Toast, Tween, fade_in, mixc)
+                      ProgressRing, Segmented, Switch, Toast, Tween, fade_in, mixc)
 
 TW, TH, COLS, PAGE = 176, 118, 4, 20
 
@@ -28,9 +29,9 @@ class ScanWorker(QThread):
     done = Signal(list)
     failed = Signal(str)
 
-    def __init__(self, roots, mode, sens):
+    def __init__(self, roots, mode, sens, opts=None):
         super().__init__()
-        self.roots, self.mode, self.sens = roots, mode, sens
+        self.roots, self.mode, self.sens, self.opts = roots, mode, sens, opts
         self.cancel = threading.Event()
         self._last = 0.0
 
@@ -42,7 +43,7 @@ class ScanWorker(QThread):
 
     def run(self):
         try:
-            self.done.emit(core.scan(self.roots, self.mode, self.sens, self._p, self.cancel))
+            self.done.emit(core.scan(self.roots, self.mode, self.sens, self._p, self.cancel, opts=self.opts))
         except core.Cancelled:
             pass
         except Exception as e:
@@ -185,6 +186,7 @@ class FileTile(QFrame):
             self._dim()
 
     def _dim(self):
+
         if self._pm is None:
             return
         pm = QPixmap(self._pm.size())
@@ -251,7 +253,18 @@ class FileTile(QFrame):
 
     def mouseDoubleClickEvent(self, e):
         self._dbl = True
-        QDesktopServices.openUrl(QUrl.fromLocalFile(self.item.path))
+        osutil.open_path(self.item.path)
+
+    def contextMenuEvent(self, e):
+        menu = QMenu(self)
+        actions = {
+            menu.addAction(tr("m_open")): lambda: osutil.open_path(self.item.path),
+            menu.addAction(tr("m_show")): lambda: osutil.reveal(self.item.path),
+            menu.addAction(tr("m_copy")): lambda: QApplication.clipboard().setText(self.item.path),
+        }
+        chosen = menu.exec(e.globalPos())
+        if chosen in actions:
+            actions[chosen]()
 
 
 class GroupCard(QFrame):
@@ -351,8 +364,11 @@ class ResultsPage(QWidget):
         col.addWidget(self.sub)
         head.addLayout(col)
         head.addStretch(1)
+        self.btn_export = AButton(kind="ghost")
+        self.btn_export.clicked.connect(self.export_csv)
         self.btn_new = AButton(kind="ghost")
         self.btn_new.clicked.connect(self.new_scan)
+        head.addWidget(self.btn_export, 0, AF.AlignTop)
         head.addWidget(self.btn_new, 0, AF.AlignTop)
         v.addLayout(head)
 
@@ -525,7 +541,21 @@ class ResultsPage(QWidget):
         elif not self.cards and self.pending:
             self._more()
 
+    def export_csv(self):
+        if not self.groups:
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self.window(), tr("export"), str(Path.home() / "dupehunter-report.csv"), "CSV (*.csv)")
+        if not path:
+            return
+        try:
+            report.write_csv(path, self.groups, self.marked)
+            self.toast.show_msg(tr("exported"), 2400)
+        except OSError:
+            self.toast.show_msg(tr("export_fail"), 3000)
+
     def retranslate(self):
+        self.btn_export.setText(tr("export"))
         self.btn_new.setText(tr("new"))
         self.lbl_sel.setText(tr("selected"))
         self.btn_auto.setText(tr("auto"))
@@ -566,12 +596,28 @@ class DropZone(QFrame):
 
 
 class HomePage(QWidget):
-    start = Signal(list, str, int)
+    start = Signal(list, str, int, object)
+
+    SIZES = (0, 100 * 1024, 1024 ** 2, 10 * 1024 ** 2)
 
     def __init__(self, settings: QSettings):
         super().__init__()
         self.settings, self.folders, self.mode = settings, [], 0
-        outer = QVBoxLayout(self)
+        self.skips: list[str] = [p for p in str(settings.value("skips", "")).split("|") if p]
+        shell = QVBoxLayout(self)
+        shell.setContentsMargins(0, 0, 0, 0)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setStyleSheet("QScrollArea{background:transparent;border:none}")
+        scroll.viewport().setAutoFillBackground(False)
+        inner = QWidget()
+        inner.setAutoFillBackground(False)
+        scroll.setWidget(inner)
+        scroll.viewport().setAutoFillBackground(False)
+        inner.setAutoFillBackground(False)
+        shell.addWidget(scroll)
+        outer = QVBoxLayout(inner)
         outer.addStretch(1)
         mid = QHBoxLayout()
         outer.addLayout(mid)
@@ -634,16 +680,74 @@ class HomePage(QWidget):
         self.seg_sens.op = 0.35
         v.addWidget(self.sens_box)
 
+        self.btn_opts = AButton(kind="ghost")
+        self.btn_opts.setMinimumHeight(38)
+        self.btn_opts.clicked.connect(self._toggle_opts)
+        v.addWidget(self.btn_opts, 0, AF.AlignHCenter)
+
+        self.opts_box = QFrame()
+        self.opts_box.setObjectName("card")
+        ol = QVBoxLayout(self.opts_box)
+        ol.setContentsMargins(18, 16, 18, 16)
+        ol.setSpacing(12)
+        self.size_lbl = QLabel()
+        self.size_lbl.setObjectName("muted")
+        self.seg_size = Segmented(["", "", "", ""])
+        self.seg_size.set_index(min(3, int(settings.value("min_size", 0))), False)
+        ol.addWidget(self.size_lbl)
+        ol.addWidget(self.seg_size)
+        self.skip_lbl = QLabel()
+        self.skip_lbl.setObjectName("muted")
+        ol.addWidget(self.skip_lbl)
+        self.skip_rows = QVBoxLayout()
+        self.skip_rows.setSpacing(6)
+        ol.addLayout(self.skip_rows)
+        skip_line = QHBoxLayout()
+        self.skip_edit = QLineEdit()
+        self.skip_edit.returnPressed.connect(self._add_pattern)
+        self.btn_skip = AButton(kind="ghost")
+        self.btn_skip.setMinimumHeight(40)
+        self.btn_skip.clicked.connect(self._skip_folder)
+        skip_line.addWidget(self.skip_edit, 1)
+        skip_line.addWidget(self.btn_skip)
+        ol.addLayout(skip_line)
+        prefer_row = QHBoxLayout()
+        self.prefer_lbl = QLabel()
+        self.sw_prefer = Switch(str(settings.value("prefer", "0")) == "1")
+        prefer_row.addWidget(self.prefer_lbl)
+        prefer_row.addStretch(1)
+        prefer_row.addWidget(self.sw_prefer)
+        ol.addLayout(prefer_row)
+        self.opts_box.setVisible(False)
+        v.addWidget(self.opts_box)
+
         self.btn_start = AButton(kind="primary")
         self.btn_start.setMinimumHeight(54)
-        self.btn_start.clicked.connect(lambda: self.start.emit(self.folders, ("exact", "similar")[self.mode], self.seg_sens.idx))
+        self.btn_start.clicked.connect(self._go)
         v.addSpacing(6)
         v.addWidget(self.btn_start)
         for p in str(settings.value("folders", "")).split("|"):
             if p and os.path.isdir(p):
                 self.folders.append(p)
         self._rebuild()
+        self._rebuild_skips()
         self.retranslate()
+
+    def options(self) -> core.Options:
+        return core.Options(min_size=self.SIZES[self.seg_size.idx], exclude=list(self.skips),
+                            prefer_first=self.sw_prefer.on)
+
+    def _go(self):
+        self.settings.setValue("min_size", self.seg_size.idx)
+        self.settings.setValue("prefer", "1" if self.sw_prefer.on else "0")
+        self.start.emit(self.folders, ("exact", "similar")[self.mode], self.seg_sens.idx, self.options())
+
+    def _toggle_opts(self):
+        show = not self.opts_box.isVisible()
+        self.opts_box.setVisible(show)
+        if show:
+            fade_in(self.opts_box, 0, 300)
+        self.btn_opts.setText(tr("opts") + ("  ▴" if show else "  ▾"))
 
     def _mode(self, i):
         self.mode = i
@@ -666,29 +770,56 @@ class HomePage(QWidget):
         self.folders.remove(p)
         self._rebuild()
 
-    def _rebuild(self):
-        while self.rows.count():
-            w = self.rows.takeAt(0).widget()
+    def _skip_folder(self):
+        d = QFileDialog.getExistingDirectory(self, tr("pick"), self.folders[-1] if self.folders else str(Path.home()))
+        if d:
+            self._add_skip(os.path.normpath(d))
+
+    def _add_pattern(self):
+        text = self.skip_edit.text().strip()
+        self.skip_edit.clear()
+        if text:
+            self._add_skip(text)
+
+    def _add_skip(self, value: str):
+        if value not in self.skips:
+            self.skips.append(value)
+            self._rebuild_skips()
+
+    def _remove_skip(self, value: str):
+        self.skips.remove(value)
+        self._rebuild_skips()
+
+    def _fill_rows(self, layout: QVBoxLayout, values: list[str], on_remove, elide: int):
+        while layout.count():
+            w = layout.takeAt(0).widget()
             if w:
                 w.deleteLater()
-        for p in self.folders:
+        for p in values:
             row = QFrame()
             row.setObjectName("card")
             rl = QHBoxLayout(row)
             rl.setContentsMargins(14, 6, 6, 6)
-            lbl = QLabel(QFontMetrics(self.font()).elidedText(p, Qt.TextElideMode.ElideMiddle, 560))
+            lbl = QLabel(QFontMetrics(self.font()).elidedText(p, Qt.TextElideMode.ElideMiddle, elide))
             lbl.setToolTip(p)
             x = AButton("✕", "ghost")
             x.setFixedSize(36, 36)
             x.setMinimumHeight(36)
-            x.clicked.connect(partial(self.remove, p))
+            x.clicked.connect(partial(on_remove, p))
             rl.addWidget(lbl, 1)
             rl.addWidget(x)
-            self.rows.addWidget(row)
+            layout.addWidget(row)
             fade_in(row, 0, 260)
+
+    def _rebuild(self):
+        self._fill_rows(self.rows, self.folders, self.remove, 560)
         self.hint.setVisible(not self.folders)
         self.btn_start.setEnabled(bool(self.folders))
         self.settings.setValue("folders", "|".join(self.folders))
+
+    def _rebuild_skips(self):
+        self._fill_rows(self.skip_rows, self.skips, self._remove_skip, 520)
+        self.settings.setValue("skips", "|".join(self.skips))
 
     def retranslate(self):
         self.tag.setText(tr("tag"))
@@ -700,6 +831,13 @@ class HomePage(QWidget):
         self.sens_lbl.setText(tr("sens"))
         self.seg_sens.set_labels([tr("sens0"), tr("sens1"), tr("sens2")])
         self.btn_start.setText(tr("start"))
+        self.btn_opts.setText(tr("opts") + ("  ▴" if self.opts_box.isVisible() else "  ▾"))
+        self.size_lbl.setText(tr("min_size"))
+        self.seg_size.set_labels([tr("size0"), tr("size1"), tr("size2"), tr("size3")])
+        self.skip_lbl.setText(tr("skip"))
+        self.skip_edit.setPlaceholderText(tr("skip_ph"))
+        self.btn_skip.setText("+  " + tr("skip_add"))
+        self.prefer_lbl.setText(tr("prefer"))
 
 
 class ScanPage(QWidget):
@@ -795,8 +933,8 @@ class MainWindow(QMainWindow):
             p.retranslate()
 
 
-    def start_scan(self, roots, mode, sens):
-        w = ScanWorker(list(roots), mode, sens)
+    def start_scan(self, roots, mode, sens, opts):
+        w = ScanWorker(list(roots), mode, sens, opts)
         self.worker = w
         w.progress.connect(lambda s, d, t, w=w: w is self.worker and self.scan.update_progress(s, d, t))
         w.done.connect(lambda g, w=w: w is self.worker and self._scan_done(g))
