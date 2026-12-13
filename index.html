@@ -186,6 +186,10 @@ header.nav {
 .hint a { text-decoration: underline; text-underline-offset: 3px; }
 .hint a:hover { color: var(--text); }
 
+.alt { margin-top: 14px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); animation: rise 0.9s 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.alt a { padding: 7px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); transition: background 0.3s, border-color 0.3s, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+.alt a:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.2); transform: translateY(-2px); }
+.alt small { color: var(--muted); font-size: 12px; margin-left: 4px; }
 .shots { padding: 40px 0 24px; }
 .window {
   border: 1px solid var(--line);
@@ -296,6 +300,10 @@ footer .links { display: flex; gap: 22px; }
       </a>
     </div>
     <p class="hint"><span data-i18n="hint">Windows 10 and 11. If SmartScreen appears, click “More info”, then “Run anyway”.</span> <a href="https://github.com/harmonx78-a11y/DupeHunter/releases" target="_blank" rel="noopener" data-i18n="all">All releases</a></p>
+    <p class="alt"><span data-i18n="also">Also available for</span>
+      <a href="https://github.com/harmonx78-a11y/DupeHunter/releases/latest/download/DupeHunter-linux-x64.tar.gz">Linux <small>.tar.gz</small></a>
+      <a href="https://github.com/harmonx78-a11y/DupeHunter/releases/latest/download/DupeHunter-macos.zip">macOS <small data-i18n="exp">.zip, experimental</small></a>
+    </p>
   </div>
 
   <div class="wrap shots reveal">
@@ -378,9 +386,10 @@ const TEXT = {
     rec: "Recommended", installer: "Installer", nox: "No installation", portable: "Portable",
     hint: "Windows 10 and 11. If SmartScreen appears, click “More info”, then “Run anyway”.",
     all: "All releases",
+    also: "Also available for", exp: ".zip, experimental",
     f_eyebrow: "What it does", f_title: "Two kinds of search, one safe cleanup.",
     f1h: "Exact copies", f1p: "Files with identical content, any type. Compared by size, then a quick check, then a full hash, so even large folders scan fast.",
-    f2h: "Similar photos", f2p: "The same picture resized, recompressed or cropped. Three sensitivity levels: strict, balanced, loose.",
+    f2h: "Similar photos", f2p: "The same picture resized, recompressed, brightened or lightly cropped. Three sensitivity levels: strict, balanced, loose.",
     f3h: "Trash, never permanent", f3p: "Everything you remove can be restored from the Trash. Each group always keeps at least one file.",
     f4h: "Smart auto-select", f4p: "Keeps the best version: highest resolution, then largest size, then the oldest. You can still change any choice.",
     f5h: "Fast rescans", f5p: "Hashes are cached locally, so repeating a scan on the same folders takes a fraction of the time.",
@@ -400,9 +409,10 @@ const TEXT = {
     rec: "Рекомендуем", installer: "Установщик", nox: "Без установки", portable: "Портативная",
     hint: "Windows 10 и 11. Если появится SmartScreen, нажмите «Подробнее», затем «Выполнить в любом случае».",
     all: "Все релизы",
+    also: "Также доступно для", exp: ".zip, экспериментально",
     f_eyebrow: "Что умеет", f_title: "Два вида поиска и одна безопасная очистка.",
     f1h: "Точные копии", f1p: "Файлы с одинаковым содержимым, любых типов. Сравнение по размеру, быстрой проверке и полному хешу, поэтому даже большие папки сканируются быстро.",
-    f2h: "Похожие фото", f2p: "Одно и то же фото в другом размере, качестве или с обрезкой. Три уровня чувствительности: строго, средне, мягко.",
+    f2h: "Похожие фото", f2p: "Одно и то же фото в другом размере, качестве, яркости или с небольшой обрезкой. Три уровня чувствительности: строго, средне, мягко.",
     f3h: "Только в корзину", f3p: "Всё, что вы удалили, можно восстановить из корзины. В каждой группе всегда остаётся хотя бы один файл.",
     f4h: "Умный автовыбор", f4p: "Оставляет лучшую версию: с максимальным разрешением, затем самую большую, затем самую старую. Любой выбор можно изменить.",
     f5h: "Быстрые повторы", f5p: "Хеши кэшируются локально, поэтому повторный поиск по тем же папкам занимает долю времени.",
