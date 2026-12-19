@@ -39,11 +39,33 @@ Get the latest build from the [Releases](../../releases) page:
 | Linux | `DupeHunter-linux-x64.tar.gz` (unpack and run `DupeHunter/DupeHunter`) |
 | macOS | `DupeHunter-macos.zip` |
 
-On Linux, if the window does not open, install the Qt helper libraries:
-`sudo apt install libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxkbcommon-x11-0`.
+### First launch
 
-`SHA256SUMS.txt` is attached to every release. The builds are not code-signed, so Windows SmartScreen
-and macOS Gatekeeper may warn on first launch (Windows: "More info", then "Run anyway"; macOS: right-click the app, then Open).
+The builds are not code-signed, so your system may warn you the first time.
+
+- **Windows**: SmartScreen shows "Windows protected your PC". Click **More info**, then **Run anyway**.
+- **macOS**: right-click the app and choose **Open**. On recent macOS versions this may not be enough:
+  open **System Settings → Privacy & Security** and click **Open Anyway** next to the DupeHunter message.
+- **Linux**: if the window does not open, install the Qt helper libraries:
+  `sudo apt install libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxkbcommon-x11-0`
+
+### Verify your download
+
+Every release page shows a SHA-256 digest next to each file, and `SHA256SUMS.txt` is attached as well.
+To check a file, compute its hash and compare it with the published one:
+
+```bash
+# Linux (run in the folder with both files)
+sha256sum -c SHA256SUMS.txt --ignore-missing
+
+# macOS
+shasum -a 256 DupeHunter-macos.zip
+```
+
+```powershell
+# Windows (PowerShell)
+Get-FileHash .\DupeHunter-Setup.exe -Algorithm SHA256
+```
 
 ## Run from source
 
